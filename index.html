@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="he" dir="rtl">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -110,8 +110,9 @@
       color-scheme: dark;
     }
 
-    /* Left half = Secondary side, Right half = Start feeding */
+    /* Keep Left = Add Secondary Side, Right = Start Eating even in RTL */
     .split-action-bar {
+      direction: ltr;
       display: grid;
       grid-template-columns: 1fr 1fr;
       gap: 10px;
@@ -162,6 +163,30 @@
     .start-side {
       font-size: 1.5rem;
       font-weight: 800;
+    }
+
+    .lang-bar {
+      background: #1e1e1e;
+      border: 1px solid #2c2c2c;
+      border-radius: 14px;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .lang-label {
+      color: #a0a0a0;
+      font-size: 0.9rem;
+    }
+    .lang-select {
+      background: #121212;
+      color: #ffffff;
+      border: 1px solid #3c3c3c;
+      border-radius: 10px;
+      padding: 7px 12px;
+      font-size: 0.95rem;
+      cursor: pointer;
     }
 
     .history-card {
@@ -253,55 +278,142 @@
 <body>
 
   <div class="status-card">
-    <div class="label">Previous Feeding</div>
-    <div class="last-feed" id="lastFeedInfo">No feeds recorded yet</div>
+    <div class="label" id="prevFeedLabel">הנקה קודמת</div>
+    <div class="last-feed" id="lastFeedInfo">עדיין לא תועדו הנקות</div>
     <div class="time-since" id="timeSinceInfo"></div>
   </div>
 
   <button type="button" class="side-switch-btn" id="sideSwitchBtn">
-    <span class="side-btn-value" id="currentSideValue">LEFT</span>
-    <span class="side-btn-hint">press to switch sides</span>
+    <span class="side-btn-value" id="currentSideValue">שמאל</span>
+    <span class="side-btn-hint" id="sideSwitchHint">לחצי להחלפת צד</span>
   </button>
 
   <div class="override-panel">
     <label class="override-row" for="manualOverride">
       <input type="checkbox" id="manualOverride">
-      <span class="override-text">Manual override (set custom time)</span>
+      <span class="override-text" id="overrideText">הזנה ידנית (בחירת שעה)</span>
     </label>
 
     <div class="time-override-box" id="timeOverrideBox">
-      <span class="time-label">Feeding time</span>
+      <span class="time-label" id="timeLabel">שעת הנקה</span>
       <input type="time" id="customTime" class="time-input">
     </div>
   </div>
 
   <div class="split-action-bar">
     <button type="button" class="split-btn secondary-btn" id="secondarySideBtn" disabled>
-      <span class="secondary-title">Add Secondary Side</span>
+      <span class="secondary-title" id="secondaryBtnTitle">הוספת צד שני</span>
       <span class="secondary-side" id="secondarySideValue">—</span>
     </button>
 
     <button type="button" class="split-btn start-btn" id="startBtn">
-      <span class="start-title" id="startBtnTitle">Start Eating</span>
-      <span class="start-side" id="startBtnSide">LEFT</span>
+      <span class="start-title" id="startBtnTitle">התחלת הנקה</span>
+      <span class="start-side" id="startBtnSide">שמאל</span>
     </button>
   </div>
 
+  <div class="lang-bar">
+    <label class="lang-label" for="langSelect" id="langLabel">שפה / Language</label>
+    <select id="langSelect" class="lang-select">
+      <option value="he">עברית</option>
+      <option value="en">English</option>
+    </select>
+  </div>
+
   <div class="history-card">
-    <div class="history-title">Recent Feeds</div>
+    <div class="history-title" id="historyTitle">הנקות אחרונות</div>
     <ul class="history-list" id="historyList"></ul>
   </div>
 
   <script>
     const HISTORY_KEY = 'feed_tracker_history_v1';
     const LEGACY_SINGLE_KEY = 'feed_tracker_skeleton_v1';
+    const LANG_KEY = 'feed_tracker_lang_v1';
+
+    const TRANSLATIONS = {
+      he: {
+        dir: 'rtl',
+        locale: 'he-IL',
+        pageTitle: 'מעקב הנקה',
+        prevFeedLabel: 'הנקה קודמת',
+        noFeedsYet: 'עדיין לא תועדו הנקות',
+        lastFeedLine: (sides, time, date) => `אחרונה: ${sides} בשעה ${time} (${date})`,
+        timeSinceLine: (rel) => `זמן שעבר מהנקה אחרונה: ${rel}`,
+        futureTime: 'מתוזמן לעתיד',
+        justNow: 'ממש עכשיו',
+        minutesAgo: (m) => `לפני ${m} דק׳`,
+        hoursAgo: (h) => `לפני ${h} שע׳`,
+        hoursMinutesAgo: (h, m) => `לפני ${h} שע׳ ו-${m} דק׳`,
+        sides: { LEFT: 'שמאל', RIGHT: 'ימין' },
+        sideSwitchHint: 'לחצי להחלפת צד',
+        overrideText: 'הזנה ידנית (בחירת שעה)',
+        timeLabel: 'שעת הנקה',
+        addSecondaryTitle: 'הוספת צד שני',
+        startEatingTitle: 'התחלת הנקה',
+        saveFeedTitle: 'שמירת הנקה',
+        langLabel: 'שפה',
+        historyTitle: 'הנקות אחרונות',
+        historyEmpty: 'אין רשומות שמורות עדיין',
+        manualTag: ' · ידני',
+        editBtn: 'עריכה',
+        delBtn: 'מחיקה',
+        confirmDelBtn: 'לאשר?',
+        saveBtn: 'שמירה',
+        cancelBtn: 'ביטול',
+        noSecondaryOption: 'ללא צד שני'
+      },
+      en: {
+        dir: 'ltr',
+        locale: 'en-US',
+        pageTitle: 'Feed Tracker',
+        prevFeedLabel: 'Previous Feeding',
+        noFeedsYet: 'No feeds recorded yet',
+        lastFeedLine: (sides, time, date) => `Last: ${sides} at ${time} (${date})`,
+        timeSinceLine: (rel) => `Time since last feed: ${rel}`,
+        futureTime: 'Scheduled in future',
+        justNow: 'Just now',
+        minutesAgo: (m) => `${m}m ago`,
+        hoursAgo: (h) => `${h}h ago`,
+        hoursMinutesAgo: (h, m) => `${h}h ${m}m ago`,
+        sides: { LEFT: 'LEFT', RIGHT: 'RIGHT' },
+        sideSwitchHint: 'press to switch sides',
+        overrideText: 'Manual override (set custom time)',
+        timeLabel: 'Feeding time',
+        addSecondaryTitle: 'Add Secondary Side',
+        startEatingTitle: 'Start Eating',
+        saveFeedTitle: 'Save Feed',
+        langLabel: 'Language',
+        historyTitle: 'Recent Feeds',
+        historyEmpty: 'No entries saved yet',
+        manualTag: ' · manual',
+        editBtn: 'Edit',
+        delBtn: 'Del',
+        confirmDelBtn: 'Confirm?',
+        saveBtn: 'Save',
+        cancelBtn: 'Cancel',
+        noSecondaryOption: 'No 2nd side'
+      }
+    };
+
+    let currentLang = localStorage.getItem(LANG_KEY);
+    if (!TRANSLATIONS[currentLang]) {
+      currentLang = 'he';
+    }
 
     let editingId = null;
     let pendingDeleteId = null;
     let deleteConfirmTimer = null;
 
+    function t() {
+      return TRANSLATIONS[currentLang];
+    }
+
     function flipSide(side) {
       return side === 'LEFT' ? 'RIGHT' : 'LEFT';
+    }
+
+    function sideName(side) {
+      return t().sides[side] || side;
     }
 
     function createEntryId(timestamp) {
@@ -372,18 +484,26 @@
       render();
     }
 
+    const prevFeedLabelEl = document.getElementById('prevFeedLabel');
     const lastFeedEl = document.getElementById('lastFeedInfo');
     const timeSinceEl = document.getElementById('timeSinceInfo');
     const currentSideValueEl = document.getElementById('currentSideValue');
+    const sideSwitchHintEl = document.getElementById('sideSwitchHint');
     const sideSwitchBtn = document.getElementById('sideSwitchBtn');
     const secondarySideBtn = document.getElementById('secondarySideBtn');
+    const secondaryBtnTitleEl = document.getElementById('secondaryBtnTitle');
     const secondarySideValueEl = document.getElementById('secondarySideValue');
     const startBtn = document.getElementById('startBtn');
     const startBtnTitleEl = document.getElementById('startBtnTitle');
     const startBtnSideEl = document.getElementById('startBtnSide');
     const overrideCheckbox = document.getElementById('manualOverride');
+    const overrideTextEl = document.getElementById('overrideText');
     const timeOverrideBox = document.getElementById('timeOverrideBox');
+    const timeLabelEl = document.getElementById('timeLabel');
     const customTimeInput = document.getElementById('customTime');
+    const langLabelEl = document.getElementById('langLabel');
+    const langSelect = document.getElementById('langSelect');
+    const historyTitleEl = document.getElementById('historyTitle');
     const historyListEl = document.getElementById('historyList');
 
     function toTimeInputValue(date) {
@@ -416,26 +536,28 @@
 
     function formatTimestamp(ts) {
       const d = new Date(ts);
-      const time = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-      const date = d.toLocaleDateString([], { month: 'short', day: 'numeric' });
+      const loc = t().locale;
+      const time = d.toLocaleTimeString(loc, { hour: '2-digit', minute: '2-digit' });
+      const date = d.toLocaleDateString(loc, { month: 'short', day: 'numeric' });
       return { time, date };
     }
 
     function formatTimeSince(ts) {
+      const tr = t();
       const diffMs = Date.now() - ts;
-      if (diffMs < 0) return 'Scheduled in future';
+      if (diffMs < 0) return tr.futureTime;
       const totalMinutes = Math.floor(diffMs / 60000);
-      if (totalMinutes < 1) return 'Just now';
-      if (totalMinutes < 60) return `${totalMinutes}m ago`;
+      if (totalMinutes < 1) return tr.justNow;
+      if (totalMinutes < 60) return tr.minutesAgo(totalMinutes);
       const hours = Math.floor(totalMinutes / 60);
       const mins = totalMinutes % 60;
-      return mins === 0 ? `${hours}h ago` : `${hours}h ${mins}m ago`;
+      return mins === 0 ? tr.hoursAgo(hours) : tr.hoursMinutesAgo(hours, mins);
     }
 
     function formatSidesLabel(entry) {
       return entry.secondarySide
-        ? `${entry.side} + ${entry.secondarySide}`
-        : entry.side;
+        ? `${sideName(entry.side)} + ${sideName(entry.secondarySide)}`
+        : sideName(entry.side);
     }
 
     function clearPendingDelete() {
@@ -446,9 +568,26 @@
       }
     }
 
+    function applyDocumentLanguage() {
+      const tr = t();
+      document.documentElement.lang = currentLang;
+      document.documentElement.dir = tr.dir;
+      document.title = tr.pageTitle;
+      langSelect.value = currentLang;
+
+      prevFeedLabelEl.textContent = tr.prevFeedLabel;
+      sideSwitchHintEl.textContent = tr.sideSwitchHint;
+      overrideTextEl.textContent = tr.overrideText;
+      timeLabelEl.textContent = tr.timeLabel;
+      secondaryBtnTitleEl.textContent = tr.addSecondaryTitle;
+      langLabelEl.textContent = tr.langLabel;
+      historyTitleEl.textContent = tr.historyTitle;
+    }
+
     function renderHistory() {
+      const tr = t();
       if (history.length === 0) {
-        historyListEl.innerHTML = '<li class="history-empty">No entries saved yet</li>';
+        historyListEl.innerHTML = `<li class="history-empty">${tr.historyEmpty}</li>`;
         return;
       }
 
@@ -461,22 +600,22 @@
           return `
             <li class="edit-row" data-id="${item.id}">
               <select class="edit-select" data-role="edit-side">
-                <option value="LEFT" ${item.side === 'LEFT' ? 'selected' : ''}>LEFT</option>
-                <option value="RIGHT" ${item.side === 'RIGHT' ? 'selected' : ''}>RIGHT</option>
+                <option value="LEFT" ${item.side === 'LEFT' ? 'selected' : ''}>${sideName('LEFT')}</option>
+                <option value="RIGHT" ${item.side === 'RIGHT' ? 'selected' : ''}>${sideName('RIGHT')}</option>
               </select>
               <input type="time" class="time-input" data-role="edit-time" value="${currentTimeVal}">
               <select class="edit-select" data-role="edit-secondary">
-                <option value="none" ${!hasSecondary ? 'selected' : ''}>No 2nd side</option>
-                <option value="${secondaryOption}" ${hasSecondary ? 'selected' : ''}>+ ${secondaryOption}</option>
+                <option value="none" ${!hasSecondary ? 'selected' : ''}>${tr.noSecondaryOption}</option>
+                <option value="${secondaryOption}" ${hasSecondary ? 'selected' : ''}>+ ${sideName(secondaryOption)}</option>
               </select>
-              <button type="button" class="mini-btn primary" data-action="save-edit">Save</button>
-              <button type="button" class="mini-btn" data-action="cancel-edit">Cancel</button>
+              <button type="button" class="mini-btn primary" data-action="save-edit">${tr.saveBtn}</button>
+              <button type="button" class="mini-btn" data-action="cancel-edit">${tr.cancelBtn}</button>
             </li>
           `;
         }
 
         const { time, date } = formatTimestamp(item.timestamp);
-        const tag = item.manualTime ? ' · manual' : '';
+        const tag = item.manualTime ? tr.manualTag : '';
         const isConfirmingDelete = item.id === pendingDeleteId;
 
         return `
@@ -486,9 +625,9 @@
               <span class="history-meta">${time} · ${date}${tag}</span>
             </div>
             <div class="history-actions">
-              <button type="button" class="mini-btn" data-action="start-edit">Edit</button>
+              <button type="button" class="mini-btn" data-action="start-edit">${tr.editBtn}</button>
               <button type="button" class="mini-btn ${isConfirmingDelete ? 'confirm' : 'danger'}" data-action="delete">
-                ${isConfirmingDelete ? 'Confirm?' : 'Del'}
+                ${isConfirmingDelete ? tr.confirmDelBtn : tr.delBtn}
               </button>
             </div>
           </li>
@@ -497,28 +636,32 @@
     }
 
     function renderStatusOnly() {
+      const tr = t();
       if (history.length > 0) {
         const latest = history[0];
         const { time, date } = formatTimestamp(latest.timestamp);
-        lastFeedEl.textContent = `Last: ${formatSidesLabel(latest)} at ${time} (${date})`;
-        timeSinceEl.textContent = `Time since last feed: ${formatTimeSince(latest.timestamp)}`;
+        lastFeedEl.textContent = tr.lastFeedLine(formatSidesLabel(latest), time, date);
+        timeSinceEl.textContent = tr.timeSinceLine(formatTimeSince(latest.timestamp));
       } else {
-        lastFeedEl.textContent = 'No feeds recorded yet';
+        lastFeedEl.textContent = tr.noFeedsYet;
         timeSinceEl.textContent = '';
       }
     }
 
     function render() {
+      const tr = t();
+      applyDocumentLanguage();
+
       const isTimeOverride = overrideCheckbox.checked;
       const secondarySide = getSecondarySideForLatest();
 
-      currentSideValueEl.textContent = selectedSide;
-      startBtnTitleEl.textContent = isTimeOverride ? 'Save Feed' : 'Start Eating';
-      startBtnSideEl.textContent = selectedSide;
+      currentSideValueEl.textContent = sideName(selectedSide);
+      startBtnTitleEl.textContent = isTimeOverride ? tr.saveFeedTitle : tr.startEatingTitle;
+      startBtnSideEl.textContent = sideName(selectedSide);
 
       if (secondarySide) {
         secondarySideBtn.disabled = false;
-        secondarySideValueEl.textContent = `+ ${secondarySide}`;
+        secondarySideValueEl.textContent = `+ ${sideName(secondarySide)}`;
       } else {
         secondarySideBtn.disabled = true;
         secondarySideValueEl.textContent = '—';
@@ -529,6 +672,14 @@
       renderStatusOnly();
       renderHistory();
     }
+
+    langSelect.addEventListener('change', () => {
+      const chosen = langSelect.value;
+      if (!TRANSLATIONS[chosen]) return;
+      currentLang = chosen;
+      localStorage.setItem(LANG_KEY, currentLang);
+      render();
+    });
 
     historyListEl.addEventListener('click', (event) => {
       const btn = event.target.closest('button[data-action]');
