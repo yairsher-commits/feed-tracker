@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#121212">
+  <title>Feed Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body {
+      margin: 0;
+      padding: 24px;
+      background-color: #121212;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .status-card {
+      background: #1e1e1e;
+      padding: 20px;
+      border-radius: 20px;
+      text-align: center;
+      margin-top: 6px;
+    }
+    .label { color: #a0a0a0; font-size: 0.85rem; text-transform: uppercase; letter-spacing: 1px; }
+    .last-feed { color: #cccccc; font-size: 1rem; margin-top: 6px; }
+
+    .side-switch-btn {
+      width: 100%;
+      background: #1e1e1e;
+      border: 1px solid #333333;
+      border-radius: 18px;
+      padding: 16px 20px;
+      color: #ffffff;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+    .side-switch-btn:active {
+      transform: scale(0.98);
+      border-color: #bb86fc;
+    }
+    .side-btn-value {
+      font-size: 2.2rem;
+      font-weight: 800;
+      color: #bb86fc;
+      line-height: 1.1;
+    }
+    .side-btn-hint {
+      font-size: 0.85rem;
+      color: #a0a0a0;
+    }
+
+    .override-panel {
+      background: #1e1e1e;
+      border: 1px solid #2c2c2c;
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .override-row {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 14px 18px;
+      min-height: 52px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .override-row input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      accent-color: #bb86fc;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .override-text {
+      font-size: 1rem;
+      color: #e0e0e0;
+      line-height: 1.3;
+    }
+
+    .time-override-box {
+      display: none;
+      padding: 12px 18px 14px;
+      border-top: 1px solid #2c2c2c;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .time-override-box.visible {
+      display: flex;
+    }
+    .time-label {
+      color: #a0a0a0;
+      font-size: 0.95rem;
+    }
+    .time-input {
+      background: #121212;
+      color: #ffffff;
+      border: 1px solid #3c3c3c;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 1.1rem;
+      color-scheme: dark;
+    }
+
+    .main-btn {
+      background-color: #bb86fc;
+      color: #000000;
+      border: none;
+      border-radius: 28px;
+      height: 185px;
+      width: 100%;
+      font-size: 2rem;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+    .main-btn:active { transform: scale(0.97); }
+  </style>
+</head>
+<body>
+
+  <div class="status-card">
+    <div class="label">Previous Feeding</div>
+    <div class="last-feed" id="lastFeedInfo">No feeds recorded yet</div>
+  </div>
+
+  <button type="button" class="side-switch-btn" id="sideSwitchBtn">
+    <span class="side-btn-value" id="currentSideValue">LEFT</span>
+    <span class="side-btn-hint">press to switch sides</span>
+  </button>
+
+  <div class="override-panel">
+    <label class="override-row" for="manualOverride">
+      <input type="checkbox" id="manualOverride">
+      <span class="override-text">Manual override (set custom time)</span>
+    </label>
+
+    <div class="time-override-box" id="timeOverrideBox">
+      <span class="time-label">Feeding time</span>
+      <input type="time" id="customTime" class="time-input">
+    </div>
+  </div>
+
+  <button type="button" class="main-btn" id="startBtn">Start Eating</button>
+
+  <script>
+    const STORAGE_KEY = 'feed_tracker_skeleton_v1';
+    let lastFeed = JSON.parse(localStorage.getItem(STORAGE_KEY)) || null;
+
+    function flipSide(side) {
+      return side === 'LEFT' ? 'RIGHT' : 'LEFT';
+    }
+
+    function getSuggestedSide() {
+      if (!lastFeed) return 'LEFT';
+      return flipSide(lastFeed.side);
+    }
+
+    let selectedSide = getSuggestedSide();
+
+    const lastFeedEl = document.getElementById('lastFeedInfo');
+    const currentSideValueEl = document.getElementById('currentSideValue');
+    const sideSwitchBtn = document.getElementById('sideSwitchBtn');
+    const startBtn = document.getElementById('startBtn');
+    const overrideCheckbox = document.getElementById('manualOverride');
+    const timeOverrideBox = document.getElementById('timeOverrideBox');
+    const customTimeInput = document.getElementById('customTime');
+
+    function toTimeInputValue(date) {
+      const hours = String(date.getHours()).padStart(2, '0');
+      const minutes = String(date.getMinutes()).padStart(2, '0');
+      return `${hours}:${minutes}`;
+    }
+
+    function parseCustomTime(timeStr) {
+      const now = new Date();
+      if (!timeStr) return now;
+
+      const [hours, minutes] = timeStr.split(':').map(Number);
+      const chosen = new Date(now);
+      chosen.setHours(hours, minutes, 0, 0);
+
+      if (chosen.getTime() - now.getTime() > 5 * 60 * 1000) {
+        chosen.setDate(chosen.getDate() - 1);
+      }
+      return chosen;
+    }
+
+    function render() {
+      const isTimeOverride = overrideCheckbox.checked;
+
+      currentSideValueEl.textContent = selectedSide;
+      startBtn.textContent = isTimeOverride
+        ? `Save Feed (${selectedSide})`
+        : `Start Eating (${selectedSide})`;
+
+      timeOverrideBox.classList.toggle('visible', isTimeOverride);
+
+      if (lastFeed) {
+        lastFeedEl.textContent = `Last: ${lastFeed.side} at ${lastFeed.time}`;
+      } else {
+        lastFeedEl.textContent = 'No feeds recorded yet';
+      }
+    }
+
+    sideSwitchBtn.addEventListener('click', () => {
+      selectedSide = flipSide(selectedSide);
+      render();
+    });
+
+    overrideCheckbox.addEventListener('change', () => {
+      if (overrideCheckbox.checked) {
+        customTimeInput.value = toTimeInputValue(new Date());
+      }
+      render();
+    });
+
+    startBtn.addEventListener('click', () => {
+      const isTimeOverride = overrideCheckbox.checked;
+      const feedDate = isTimeOverride ? parseCustomTime(customTimeInput.value) : new Date();
+
+      const newEntry = {
+        side: selectedSide,
+        time: feedDate.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+        timestamp: feedDate.getTime()
+      };
+
+      if (!lastFeed || newEntry.timestamp >= lastFeed.timestamp) {
+        lastFeed = newEntry;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(lastFeed));
+      }
+
+      selectedSide = flipSide(selectedSide);
+      overrideCheckbox.checked = false;
+      render();
+    });
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js');
+    }
+
+    render();
+  </script>
+</body>
+</html>
