@@ -110,18 +110,59 @@
       color-scheme: dark;
     }
 
-    .main-btn {
-      background-color: #bb86fc;
-      color: #000000;
+    /* Left half = Secondary side, Right half = Start feeding */
+    .split-action-bar {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      width: 100%;
+      height: 155px;
+    }
+    .split-btn {
       border: none;
       border-radius: 26px;
-      height: 155px;
-      width: 100%;
-      font-size: 1.9rem;
+      padding: 14px;
       font-weight: 700;
       cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      gap: 6px;
+      transition: transform 0.08s ease;
     }
-    .main-btn:active { transform: scale(0.97); }
+    .split-btn:active:not(:disabled) { transform: scale(0.97); }
+    .split-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+    .secondary-btn {
+      background-color: #2a2438;
+      color: #e9d8fd;
+      border: 1px solid #5a467a;
+    }
+    .secondary-title {
+      font-size: 1.1rem;
+      line-height: 1.2;
+    }
+    .secondary-side {
+      font-size: 1.45rem;
+      font-weight: 800;
+      color: #bb86fc;
+    }
+    .start-btn {
+      background-color: #bb86fc;
+      color: #000000;
+    }
+    .start-title {
+      font-size: 1.35rem;
+      line-height: 1.2;
+    }
+    .start-side {
+      font-size: 1.5rem;
+      font-weight: 800;
+    }
 
     .history-card {
       background: #1e1e1e;
@@ -234,7 +275,17 @@
     </div>
   </div>
 
-  <button type="button" class="main-btn" id="startBtn">Start Eating</button>
+  <div class="split-action-bar">
+    <button type="button" class="split-btn secondary-btn" id="secondarySideBtn" disabled>
+      <span class="secondary-title">Add Secondary Side</span>
+      <span class="secondary-side" id="secondarySideValue">—</span>
+    </button>
+
+    <button type="button" class="split-btn start-btn" id="startBtn">
+      <span class="start-title" id="startBtnTitle">Start Eating</span>
+      <span class="start-side" id="startBtnSide">LEFT</span>
+    </button>
+  </div>
 
   <div class="history-card">
     <div class="history-title">Recent Feeds</div>
@@ -284,6 +335,8 @@
             const migrated = [{
               id: createEntryId(ts),
               side: legacy.side,
+              secondarySide: null,
+              secondaryTimestamp: null,
               timestamp: ts,
               manualTime: false
             }];
@@ -305,6 +358,11 @@
       return flipSide(history[0].side);
     }
 
+    function getSecondarySideForLatest() {
+      if (history.length === 0) return null;
+      return flipSide(history[0].side);
+    }
+
     let selectedSide = getSuggestedSide();
 
     function commitHistoryChange(nextEntries) {
@@ -318,7 +376,11 @@
     const timeSinceEl = document.getElementById('timeSinceInfo');
     const currentSideValueEl = document.getElementById('currentSideValue');
     const sideSwitchBtn = document.getElementById('sideSwitchBtn');
+    const secondarySideBtn = document.getElementById('secondarySideBtn');
+    const secondarySideValueEl = document.getElementById('secondarySideValue');
     const startBtn = document.getElementById('startBtn');
+    const startBtnTitleEl = document.getElementById('startBtnTitle');
+    const startBtnSideEl = document.getElementById('startBtnSide');
     const overrideCheckbox = document.getElementById('manualOverride');
     const timeOverrideBox = document.getElementById('timeOverrideBox');
     const customTimeInput = document.getElementById('customTime');
@@ -370,6 +432,12 @@
       return mins === 0 ? `${hours}h ago` : `${hours}h ${mins}m ago`;
     }
 
+    function formatSidesLabel(entry) {
+      return entry.secondarySide
+        ? `${entry.side} + ${entry.secondarySide}`
+        : entry.side;
+    }
+
     function clearPendingDelete() {
       pendingDeleteId = null;
       if (deleteConfirmTimer) {
@@ -388,6 +456,8 @@
       historyListEl.innerHTML = recent.map((item) => {
         if (item.id === editingId) {
           const currentTimeVal = toTimeInputValue(new Date(item.timestamp));
+          const secondaryOption = flipSide(item.side);
+          const hasSecondary = Boolean(item.secondarySide);
           return `
             <li class="edit-row" data-id="${item.id}">
               <select class="edit-select" data-role="edit-side">
@@ -395,6 +465,10 @@
                 <option value="RIGHT" ${item.side === 'RIGHT' ? 'selected' : ''}>RIGHT</option>
               </select>
               <input type="time" class="time-input" data-role="edit-time" value="${currentTimeVal}">
+              <select class="edit-select" data-role="edit-secondary">
+                <option value="none" ${!hasSecondary ? 'selected' : ''}>No 2nd side</option>
+                <option value="${secondaryOption}" ${hasSecondary ? 'selected' : ''}>+ ${secondaryOption}</option>
+              </select>
               <button type="button" class="mini-btn primary" data-action="save-edit">Save</button>
               <button type="button" class="mini-btn" data-action="cancel-edit">Cancel</button>
             </li>
@@ -408,7 +482,7 @@
         return `
           <li class="history-item" data-id="${item.id}">
             <div class="history-summary">
-              <span class="history-side">${item.side}</span>
+              <span class="history-side">${formatSidesLabel(item)}</span>
               <span class="history-meta">${time} · ${date}${tag}</span>
             </div>
             <div class="history-actions">
@@ -426,7 +500,7 @@
       if (history.length > 0) {
         const latest = history[0];
         const { time, date } = formatTimestamp(latest.timestamp);
-        lastFeedEl.textContent = `Last: ${latest.side} at ${time} (${date})`;
+        lastFeedEl.textContent = `Last: ${formatSidesLabel(latest)} at ${time} (${date})`;
         timeSinceEl.textContent = `Time since last feed: ${formatTimeSince(latest.timestamp)}`;
       } else {
         lastFeedEl.textContent = 'No feeds recorded yet';
@@ -436,11 +510,19 @@
 
     function render() {
       const isTimeOverride = overrideCheckbox.checked;
+      const secondarySide = getSecondarySideForLatest();
 
       currentSideValueEl.textContent = selectedSide;
-      startBtn.textContent = isTimeOverride
-        ? `Save Feed (${selectedSide})`
-        : `Start Eating (${selectedSide})`;
+      startBtnTitleEl.textContent = isTimeOverride ? 'Save Feed' : 'Start Eating';
+      startBtnSideEl.textContent = selectedSide;
+
+      if (secondarySide) {
+        secondarySideBtn.disabled = false;
+        secondarySideValueEl.textContent = `+ ${secondarySide}`;
+      } else {
+        secondarySideBtn.disabled = true;
+        secondarySideValueEl.textContent = '—';
+      }
 
       timeOverrideBox.classList.toggle('visible', isTimeOverride);
 
@@ -473,11 +555,16 @@
       if (action === 'save-edit') {
         const sideSelect = row.querySelector('[data-role="edit-side"]');
         const timeInput = row.querySelector('[data-role="edit-time"]');
+        const secondarySelect = row.querySelector('[data-role="edit-secondary"]');
         const updatedEntries = history.map((entry) => {
           if (entry.id !== entryId) return entry;
+          const primary = sideSelect.value;
+          const secondary = secondarySelect.value === 'none' ? null : flipSide(primary);
           return {
             ...entry,
-            side: sideSelect.value,
+            side: primary,
+            secondarySide: secondary,
+            secondaryTimestamp: secondary ? (entry.secondaryTimestamp || Date.now()) : null,
             timestamp: applyTimeToExistingDate(entry.timestamp, timeInput.value),
             manualTime: true
           };
@@ -518,6 +605,23 @@
       render();
     });
 
+    secondarySideBtn.addEventListener('click', () => {
+      if (history.length === 0) return;
+      clearPendingDelete();
+      editingId = null;
+
+      const latest = history[0];
+      const oppositeSide = flipSide(latest.side);
+      const updatedLatest = {
+        ...latest,
+        secondarySide: oppositeSide,
+        secondaryTimestamp: Date.now()
+      };
+
+      const nextHistory = [updatedLatest, ...history.slice(1)];
+      commitHistoryChange(nextHistory);
+    });
+
     startBtn.addEventListener('click', () => {
       clearPendingDelete();
       editingId = null;
@@ -529,6 +633,8 @@
       const newEntry = {
         id: createEntryId(timestamp),
         side: selectedSide,
+        secondarySide: null,
+        secondaryTimestamp: null,
         timestamp,
         manualTime: isTimeOverride
       };
@@ -537,8 +643,7 @@
       commitHistoryChange([newEntry, ...history]);
     });
 
-    // Keep elapsed time updated without re-rendering editable rows mid-edit
-    setInterval(renderStatusOnly, 60000);
+    setInterval(renderStatusOnly, 30000);
 
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.register('./sw.js');
